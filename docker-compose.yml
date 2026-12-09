@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pdfgen
+      POSTGRES_PASSWORD: pdfgen
+      POSTGRES_DB: pdfgen
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"   # потрібен лише для запуску сервера поза Docker
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pdfgen -d pdfgen"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build: ./server
+    environment:
+      DATABASE_URL: postgres://pdfgen:pdfgen@db:5432/pdfgen
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@pdfgen.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:8080}
+      STORAGE_DIR: /data
+    volumes:
+      - files:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  client:
+    build: ./client
+    ports:
+      - "8080:80"
+    depends_on:
+      - server
+    restart: unless-stopped
+
+volumes:
+  db_data:
+  files:
